@@ -54,7 +54,7 @@ class Usuario(Base):
     # La validación como correo se hace en schemas.py con EmailStr.
     correo: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
 
-    contrasena: Mapped[str] = mapped_column(String(255), nullable=False)
+    contraseña: Mapped[str] = mapped_column(String(255), nullable=False)
 
     rol_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),

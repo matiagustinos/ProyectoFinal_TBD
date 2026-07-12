@@ -5,6 +5,10 @@ from database import Base, engine
 
 from routers.auth import router as auth_router
 from routers.usuarios import router as usuarios_router
+from routers.roles import router as roles_router
+from routers.sucursales import router as sucursales_router
+from routers.clientes import router as clientes_router
+from routers.productos import router as productos_router
 
 
 Base.metadata.create_all(bind=engine)
@@ -30,6 +34,10 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(usuarios_router)
+app.include_router(roles_router)
+app.include_router(sucursales_router)
+app.include_router(clientes_router)
+app.include_router(productos_router)
 
 
 @app.get("/")

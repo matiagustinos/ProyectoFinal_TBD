@@ -13,6 +13,7 @@ from security import encriptar_contraseña, verificar_token
 router = APIRouter(prefix="/usuarios",tags=["Usuarios"])
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="usuarios/login")
 
+
 @router.get("/", response_model=list[UsuarioRead])
 async def listar_usuarios(db: Session = Depends(get_db)):
     return db.query(Usuario).all()

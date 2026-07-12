@@ -9,13 +9,13 @@ class UsuarioBase(BaseModel):
 
 
 class UsuarioCreate(UsuarioBase):
-    contrasena: str
+    contraseña: str
 
 
 class UsuarioUpdate(BaseModel):
     nombre: str | None = None
     correo: EmailStr | None = None
-    contrasena: str | None = None
+    contraseña: str | None = None
     rol_id: UUID | None = None
     sucursal_id: UUID | None = None
 
@@ -28,7 +28,7 @@ class UsuarioRead(UsuarioBase):
 
 class LoginRequest(BaseModel):
     correo: EmailStr
-    contrasena: str
+    contraseña: str
 
 
 class TokenResponse(BaseModel):

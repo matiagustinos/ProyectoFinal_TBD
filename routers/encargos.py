@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session, selectinload
 
 from database import get_db
@@ -204,7 +204,7 @@ async def listar_encargos_de_hoy(db: Session = Depends(get_db),
     )
 
 
-@router.get("/mañana", response_model=list[EncargoRead])
+@router.get("/manana", response_model=list[EncargoRead])
 async def listar_encargos_de_mañana(db: Session = Depends(get_db),
     usuario_actual: Usuario = Depends(obtener_usuario_actual)):
     fecha_de_mañana = date.today() + timedelta(days=1)
@@ -240,6 +240,82 @@ async def listar_encargos_entregados(db: Session = Depends(get_db),
         .order_by(Encargo.fecha_retiro.desc())
         .all()
     )
+
+
+@router.get(
+    "/por-dia",
+    response_model=list[EncargoDetalleRead],
+)
+async def listar_encargos_por_dia(
+    fecha: date = Query(
+        ...,
+        description="Fecha de retiro en formato AAAA-MM-DD",
+    ),
+    db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        obtener_usuario_actual
+    ),
+):
+    encargos = (
+        db.query(Encargo)
+        .options(
+            selectinload(Encargo.detalles),
+            selectinload(Encargo.pagos),
+        )
+        .filter(Encargo.fecha_retiro == fecha)
+        .order_by(Encargo.hora_retiro.asc())
+        .all()
+    )
+
+    return encargos
+
+
+@router.get(
+    "/por-fechas",
+    response_model=list[EncargoDetalleRead],
+)
+async def listar_encargos_entre_fechas(
+    fecha_inicio: date = Query(
+        ...,
+        description="Fecha inicial en formato AAAA-MM-DD",
+    ),
+    fecha_fin: date = Query(
+        ...,
+        description="Fecha final en formato AAAA-MM-DD",
+    ),
+    db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(
+        obtener_usuario_actual
+    ),
+):
+    if fecha_inicio > fecha_fin:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "La fecha de inicio no puede ser "
+                "posterior a la fecha final"
+            ),
+        )
+
+    encargos = (
+        db.query(Encargo)
+        .options(
+            selectinload(Encargo.detalles),
+            selectinload(Encargo.pagos),
+        )
+        .filter(
+            Encargo.fecha_retiro.between(
+                fecha_inicio,
+                fecha_fin,
+            )
+        )
+        .order_by(
+            Encargo.fecha_retiro.asc(),
+            Encargo.hora_retiro.asc(),
+        )
+        .all()
+    )
+
+    return encargos
 
 
 @router.get("/{encargo_id}", response_model=EncargoDetalleRead)

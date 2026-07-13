@@ -50,8 +50,6 @@ class Usuario(Base):
     )
     nombre: Mapped[str] = mapped_column(String(100), nullable=False)
 
-    # En la base de datos se guarda como String.
-    # La validación como correo se hace en schemas.py con EmailStr.
     correo: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
 
     contraseña: Mapped[str] = mapped_column(String(255), nullable=False)

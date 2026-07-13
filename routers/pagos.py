@@ -12,6 +12,60 @@ from schemas.pago import PagoCreate, PagoRead, PagoUpdate
 
 router = APIRouter(prefix="/pagos", tags=["Pagos"])
 
+# =========== FUNCIÓN AUXILIAR ===========
+
+def obtener_total_encargo(encargo_id: UUID,db: Session) -> int:
+    total = (
+        db.query(
+            func.coalesce(
+                func.sum(DetalleEncargo.subtotal),
+                0,
+            )
+        )
+        .filter(DetalleEncargo.encargo_id == encargo_id)
+        .scalar()
+    )
+
+    return int(total)
+
+
+def obtener_total_pagado(encargo_id: UUID,db: Session) -> int:
+    total = (
+        db.query(
+            func.coalesce(
+                func.sum(Pago.monto),
+                0,
+            )
+        )
+        .filter(Pago.encargo_id == encargo_id)
+        .scalar()
+    )
+
+    return int(total)
+
+
+def recalcular_estado_pago(encargo: Encargo,db: Session) -> None:
+    total_encargo = obtener_total_encargo(
+        encargo.id,
+        db,
+    )
+
+    total_pagado = obtener_total_pagado(
+        encargo.id,
+        db,
+    )
+
+    if total_pagado <= 0:
+        encargo.estado_pago = "pendiente"
+
+    elif total_pagado < total_encargo:
+        encargo.estado_pago = "abonado"
+
+    else:
+        encargo.estado_pago = "pagado"
+
+
+# =========== ENDPOINTS ===========
 
 @router.get("/", response_model=list[PagoRead])
 async def listar_pagos(db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
@@ -82,13 +136,9 @@ async def registrar_pago(datos: PagoCreate, db: Session = Depends(get_db), usuar
         )
 
         db.add(nuevo_pago)
+        db.flush()
 
-        if nuevo_total_pagado == 0:
-            encargo.estado_pago = "pendiente"
-        elif nuevo_total_pagado < total_encargo:
-            encargo.estado_pago = "abonado"
-        else:
-            encargo.estado_pago = "pagado"
+        recalcular_estado_pago(encargo,db)
 
         db.commit()
         db.refresh(nuevo_pago)
@@ -147,7 +197,7 @@ async def obtener_pago(pago_id: UUID, db: Session = Depends(get_db), usuario_act
 
 
 @router.patch("/{pago_id}", response_model=PagoRead)
-async def actualizar_pago(pago_id: UUID, datos: PagoUpdate, db: Session = Depends(get_db),usuario_actual: Usuario = Depends(
+async def actualizar_pago(pago_id: UUID, datos: PagoUpdate, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
         requerir_roles("gerencia", "administrador")
     )):
     pago = (
@@ -162,18 +212,124 @@ async def actualizar_pago(pago_id: UUID, datos: PagoUpdate, db: Session = Depend
             detail="Pago no encontrado",
         )
 
-    cambios = datos.model_dump(exclude_unset=True)
+    encargo = (
+        db.query(Encargo)
+        .filter(Encargo.id == pago.encargo_id)
+        .first()
+    )
 
-    if "monto" in cambios and cambios["monto"] <= 0:
+    if encargo is None:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="El monto debe ser mayor que cero",
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El encargo asociado al pago no existe",
         )
 
-    for campo, valor in cambios.items():
-        setattr(pago, campo, valor)
+    cambios = datos.model_dump(exclude_unset=True)
 
-    db.commit()
-    db.refresh(pago)
+    if not cambios:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se enviaron datos para actualizar",
+        )
 
-    return pago
+    if "monto" in cambios:
+        nuevo_monto = cambios["monto"]
+
+        if nuevo_monto <= 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="El monto debe ser mayor que cero",
+            )
+
+        total_encargo = obtener_total_encargo(encargo.id, db)
+
+        total_pagado = obtener_total_pagado(encargo.id, db)
+
+        nuevo_total_pagado = (total_pagado - pago.monto + nuevo_monto)
+
+        if nuevo_total_pagado > total_encargo:
+            saldo_disponible = (
+                total_encargo
+                - (total_pagado - pago.monto)
+            )
+
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "El nuevo monto supera el saldo disponible. "
+                    f"El monto máximo permitido es ${saldo_disponible}"
+                ),
+            )
+
+    try:
+        for campo, valor in cambios.items():
+            setattr(pago, campo, valor)
+
+        db.flush()
+
+        recalcular_estado_pago(encargo, db)
+
+        db.commit()
+        db.refresh(pago)
+
+        return pago
+
+    except HTTPException:
+        db.rollback()
+        raise
+
+    except Exception:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Ocurrió un error al actualizar el pago",
+        )
+    
+
+@router.delete("/{pago_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def eliminar_pago(pago_id: UUID, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+    requerir_roles("gerencia", "administrador")
+    )):
+    pago = (
+        db.query(Pago)
+        .filter(Pago.id == pago_id)
+        .first()
+    )
+
+    if pago is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Pago no encontrado",
+        )
+
+    encargo = (
+        db.query(Encargo)
+        .filter(Encargo.id == pago.encargo_id)
+        .first()
+    )
+
+    if encargo is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El encargo asociado al pago no existe",
+        )
+
+    try:
+        db.delete(pago)
+
+        db.flush()
+
+        recalcular_estado_pago(encargo, db)
+
+        db.commit()
+
+        return None
+
+    except Exception:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Ocurrió un error al eliminar el pago",
+        )

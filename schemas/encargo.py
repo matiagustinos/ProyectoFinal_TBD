@@ -1,6 +1,6 @@
 from datetime import date, time
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from schemas.pago import PagoRead
 
 
@@ -71,5 +71,5 @@ class EncargoRead(EncargoBase):
 
 
 class EncargoDetalleRead(EncargoRead):
-    detalles: list[DetalleEncargoRead] = []
-    pagos: list[PagoRead] = []
+    detalles: list[DetalleEncargoRead] = Field(default_factory=list)
+    pagos: list[PagoRead] = Field(default_factory=list)

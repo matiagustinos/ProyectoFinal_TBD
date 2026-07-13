@@ -12,21 +12,21 @@ El proyecto utiliza PostgreSQL con los siguientes datos:
 - Host: `localhost`
 - Puerto: `5432`
 
-El respaldo se encuentra en:
+El respaldo se encuentra en: `database/db_encargos.dump`
+
+Por ende, para el uso de la BD (quizás) es necesario: 
 
 ```text
-database/db_encargos.dump
-
-Por ende para el uso de la BD (quizás) es necesario: 
-
 -----------------------------------------------
 CREATE USER usuario_db WITH PASSWORD '123456';
+
 CREATE DATABASE db_encargos
 WITH OWNER usuario_db;
 
-Luego:
+# Luego:
 pg_restore -U usuario_db -h localhost -d db_encargos database/db_encargos.dump
 -----------------------------------------------
+```
 
 El respaldo incluye datos de prueba para revisar las principales funciones del sistema:
 

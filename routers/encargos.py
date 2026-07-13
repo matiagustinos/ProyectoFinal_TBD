@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, selectinload
 
 from database import get_db
+from dependencias import obtener_usuario_actual, requerir_roles
 from models import (
     Cliente,
     DetalleEncargo,
@@ -32,6 +33,7 @@ async def listar_encargos(
     cliente_id: UUID | None = None,
     estado: str | None = None,
     db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(obtener_usuario_actual),
 ):
     consulta = db.query(Encargo)
 
@@ -66,7 +68,9 @@ async def listar_encargos(
 
 
 @router.post("/", response_model=EncargoDetalleRead, status_code=status.HTTP_201_CREATED)
-async def crear_encargo(datos: EncargoCreate, db: Session = Depends(get_db)):
+async def crear_encargo(datos: EncargoCreate, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("vendedor", "producción", "administrador")
+    )):
     cliente = (
         db.query(Cliente)
         .filter(Cliente.id == datos.cliente_id)
@@ -190,7 +194,8 @@ async def crear_encargo(datos: EncargoCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/hoy", response_model=list[EncargoRead])
-async def listar_encargos_de_hoy(db: Session = Depends(get_db)):
+async def listar_encargos_de_hoy(db: Session = Depends(get_db), 
+    usuario_actual: Usuario = Depends(obtener_usuario_actual)):
     return (
         db.query(Encargo)
         .filter(Encargo.fecha_retiro == date.today())
@@ -200,7 +205,8 @@ async def listar_encargos_de_hoy(db: Session = Depends(get_db)):
 
 
 @router.get("/mañana", response_model=list[EncargoRead])
-async def listar_encargos_de_mañana(db: Session = Depends(get_db)):
+async def listar_encargos_de_mañana(db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(obtener_usuario_actual)):
     fecha_de_mañana = date.today() + timedelta(days=1)
 
     return (
@@ -212,7 +218,8 @@ async def listar_encargos_de_mañana(db: Session = Depends(get_db)):
 
 
 @router.get("/pendientes",response_model=list[EncargoRead])
-async def listar_encargos_pendientes(db: Session = Depends(get_db)):
+async def listar_encargos_pendientes(db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(obtener_usuario_actual)):
     return (
         db.query(Encargo)
         .filter(Encargo.estado_encargo == "pendiente")
@@ -225,7 +232,8 @@ async def listar_encargos_pendientes(db: Session = Depends(get_db)):
 
 
 @router.get("/entregados",response_model=list[EncargoRead],)
-async def listar_encargos_entregados(db: Session = Depends(get_db)):
+async def listar_encargos_entregados(db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(obtener_usuario_actual)):
     return (
         db.query(Encargo)
         .filter(Encargo.estado_encargo == "entregado")
@@ -235,7 +243,8 @@ async def listar_encargos_entregados(db: Session = Depends(get_db)):
 
 
 @router.get("/{encargo_id}", response_model=EncargoDetalleRead)
-async def obtener_encargo(encargo_id: UUID,db: Session = Depends(get_db)):
+async def obtener_encargo(encargo_id: UUID,db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(obtener_usuario_actual)):
     encargo = (
         db.query(Encargo)
         .options(selectinload(Encargo.detalles))
@@ -253,7 +262,9 @@ async def obtener_encargo(encargo_id: UUID,db: Session = Depends(get_db)):
 
 
 @router.patch("/{encargo_id}", response_model=EncargoRead)
-async def actualizar_encargo(encargo_id: UUID, datos: EncargoUpdate, db: Session = Depends(get_db)):
+async def actualizar_encargo(encargo_id: UUID, datos: EncargoUpdate, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("vendedor", "gerencia", "administrador")
+    )):
     encargo = (
         db.query(Encargo)
         .filter(Encargo.id == encargo_id)
@@ -325,15 +336,11 @@ async def actualizar_encargo(encargo_id: UUID, datos: EncargoUpdate, db: Session
     return encargo
 
 
-@router.patch(
-    "/{encargo_id}/estado",
-    response_model=EncargoRead,
-)
-async def actualizar_estado_encargo(
-    encargo_id: UUID,
-    datos: EstadoEncargoUpdate,
-    db: Session = Depends(get_db),
-):
+@router.patch("/{encargo_id}/estado", response_model=EncargoRead)
+async def actualizar_estado_encargo(encargo_id: UUID, datos: EstadoEncargoUpdate,db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(
+        requerir_roles("producción", "vendedor", "gerencia", "administrador")
+    )):
     estados_válidos = {
         "pendiente",
         "en producción",
@@ -373,14 +380,10 @@ async def actualizar_estado_encargo(
     return encargo
 
 
-@router.delete(
-    "/{encargo_id}",
-    response_model=EncargoRead,
-)
-async def anular_encargo(
-    encargo_id: UUID,
-    db: Session = Depends(get_db),
-):
+@router.delete("/{encargo_id}", response_model=EncargoRead)
+async def anular_encargo(encargo_id: UUID, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("gerencia", "administrador")
+    )):
     encargo = (
         db.query(Encargo)
         .filter(Encargo.id == encargo_id)

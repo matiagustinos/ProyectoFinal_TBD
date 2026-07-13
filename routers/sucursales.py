@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Sucursal
+from dependencias import obtener_usuario_actual, requerir_roles
+from models import Sucursal, Usuario
 from schemas.sucursal import (
     SucursalCreate,
     SucursalRead,
@@ -16,12 +17,16 @@ router = APIRouter(prefix="/sucursales",tags=["Sucursales"])
 
 
 @router.get("/", response_model=list[SucursalRead])
-async def listar_sucursales(db: Session = Depends(get_db)):
+async def listar_sucursales(db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(obtener_usuario_actual),
+):
     return db.query(Sucursal).all()
 
 
 @router.post("/", response_model=SucursalRead, status_code=status.HTTP_201_CREATED)
-async def crear_sucursal(datos: SucursalCreate, db: Session = Depends(get_db)):
+async def crear_sucursal(datos: SucursalCreate, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("administrador", "gerencia")
+    )):
     sucursal_existente = (
         db.query(Sucursal)
         .filter(Sucursal.nombre == datos.nombre)
@@ -46,7 +51,9 @@ async def crear_sucursal(datos: SucursalCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/{sucursal_id}", response_model=SucursalRead,)
-async def obtener_sucursal(sucursal_id: UUID, db: Session = Depends(get_db)):
+async def obtener_sucursal(sucursal_id: UUID, db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(obtener_usuario_actual),
+):
     sucursal = (
         db.query(Sucursal)
         .filter(Sucursal.id == sucursal_id)
@@ -63,7 +70,9 @@ async def obtener_sucursal(sucursal_id: UUID, db: Session = Depends(get_db)):
 
 
 @router.patch("/{sucursal_id}", response_model=SucursalRead)
-async def actualizar_sucursal(sucursal_id: UUID,datos: SucursalUpdate,db: Session = Depends(get_db)):
+async def actualizar_sucursal(sucursal_id: UUID,datos: SucursalUpdate,db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("administrador", "gerencia")
+    )):
     sucursal = (
         db.query(Sucursal)
         .filter(Sucursal.id == sucursal_id)

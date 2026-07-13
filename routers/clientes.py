@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Cliente
+from dependencias import obtener_usuario_actual, requerir_roles
+from models import Cliente, Usuario
 from schemas.cliente import (
     ClienteCreate,
     ClienteRead,
@@ -16,12 +17,15 @@ router = APIRouter(prefix="/clientes", tags=["Clientes"])
 
 
 @router.get("/", response_model=list[ClienteRead])
-async def listar_clientes(db: Session = Depends(get_db)):
+async def listar_clientes(db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(obtener_usuario_actual)):
     return db.query(Cliente).all()
 
 
 @router.post("/", response_model=ClienteRead, status_code=status.HTTP_201_CREATED)
-async def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db)):
+async def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("vendedor", "gerencia", "administrador"))
+        ):
     nuevo_cliente = Cliente(
         nombre=datos.nombre,
         telefono=datos.telefono,
@@ -40,7 +44,8 @@ async def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/{cliente_id}", response_model=ClienteRead)
-async def obtener_cliente(cliente_id: UUID, db: Session = Depends(get_db)):
+async def obtener_cliente(cliente_id: UUID, db: Session = Depends(get_db),
+    usuario_actual: Usuario = Depends(obtener_usuario_actual)):
     cliente = (
         db.query(Cliente)
         .filter(Cliente.id == cliente_id)
@@ -57,7 +62,9 @@ async def obtener_cliente(cliente_id: UUID, db: Session = Depends(get_db)):
 
 
 @router.patch("/{cliente_id}",response_model=ClienteRead)
-async def actualizar_cliente(cliente_id: UUID,datos: ClienteUpdate,db: Session = Depends(get_db)):
+async def actualizar_cliente(cliente_id: UUID,datos: ClienteUpdate,db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("vendedor", "gerencia", "administrador"))
+        ):
     cliente = (
         db.query(Cliente)
         .filter(Cliente.id == cliente_id)
@@ -85,7 +92,9 @@ async def actualizar_cliente(cliente_id: UUID,datos: ClienteUpdate,db: Session =
 
 
 @router.delete("/{cliente_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def eliminar_cliente(cliente_id: UUID, db: Session = Depends(get_db)):
+async def eliminar_cliente(cliente_id: UUID, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("gerencia", "administrador")
+    )):
     cliente = (
         db.query(Cliente)
         .filter(Cliente.id == cliente_id)

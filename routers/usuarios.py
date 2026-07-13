@@ -8,6 +8,7 @@ from database import get_db
 from models import Rol, Sucursal, Usuario
 from schemas.usuario import UsuarioCreate, UsuarioRead, UsuarioUpdate
 from security import encriptar_contraseña, verificar_token
+from dependencias import requerir_roles
 
 
 router = APIRouter(prefix="/usuarios",tags=["Usuarios"])
@@ -15,12 +16,16 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="usuarios/login")
 
 
 @router.get("/", response_model=list[UsuarioRead])
-async def listar_usuarios(db: Session = Depends(get_db)):
+async def listar_usuarios(db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("administrador", "gerencia")
+    )):
     return db.query(Usuario).all()
 
 
 @router.post("/", response_model=UsuarioRead, status_code=status.HTTP_201_CREATED)
-async def crear_usuario(datos: UsuarioCreate, db: Session = Depends(get_db)):
+async def crear_usuario(datos: UsuarioCreate, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("administrador")
+    )):
     correo_normalizado = str(datos.correo).lower()
 
     usuario_existente = (
@@ -72,7 +77,9 @@ async def crear_usuario(datos: UsuarioCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/{usuario_id}", response_model=UsuarioRead)
-async def obtener_usuario(usuario_id: UUID, db: Session = Depends(get_db)):
+async def obtener_usuario(usuario_id: UUID, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("administrador", "gerencia")
+    )):
     usuario = (
         db.query(Usuario)
         .filter(Usuario.id == usuario_id)
@@ -89,7 +96,9 @@ async def obtener_usuario(usuario_id: UUID, db: Session = Depends(get_db)):
 
 
 @router.patch("/{usuario_id}", response_model=UsuarioRead)
-async def actualizar_usuario(usuario_id: UUID, datos: UsuarioUpdate, db: Session = Depends(get_db)):
+async def actualizar_usuario(usuario_id: UUID, datos: UsuarioUpdate, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("administrador")
+    )):
     usuario = (
         db.query(Usuario)
         .filter(Usuario.id == usuario_id)

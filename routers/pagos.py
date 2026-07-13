@@ -5,7 +5,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import DetalleEncargo, Encargo, Pago
+from dependencias import obtener_usuario_actual, requerir_roles
+from models import DetalleEncargo, Encargo, Pago, Usuario
 from schemas.pago import PagoCreate, PagoRead, PagoUpdate
 
 
@@ -13,12 +14,16 @@ router = APIRouter(prefix="/pagos", tags=["Pagos"])
 
 
 @router.get("/", response_model=list[PagoRead])
-async def listar_pagos(db: Session = Depends(get_db)):
+async def listar_pagos(db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("gerencia", "administrador", "vendedor")
+    )):
     return db.query(Pago).all()
 
 
 @router.post("/", response_model=PagoRead, status_code=status.HTTP_201_CREATED)
-async def registrar_pago(datos: PagoCreate, db: Session = Depends(get_db)):
+async def registrar_pago(datos: PagoCreate, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("vendedor", "gerencia", "administrador")
+    )):
     encargo = (
         db.query(Encargo)
         .filter(Encargo.id == datos.encargo_id)
@@ -100,7 +105,9 @@ async def registrar_pago(datos: PagoCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/encargo/{encargo_id}", response_model=list[PagoRead])
-async def listar_pagos_del_encargo(encargo_id: UUID, db: Session = Depends(get_db)):
+async def listar_pagos_del_encargo(encargo_id: UUID, db: Session = Depends(get_db),usuario_actual: Usuario = Depends(
+        requerir_roles("vendedor", "gerencia", "administrador")
+    )):
     encargo = (
         db.query(Encargo)
         .filter(Encargo.id == encargo_id)
@@ -121,7 +128,9 @@ async def listar_pagos_del_encargo(encargo_id: UUID, db: Session = Depends(get_d
 
 
 @router.get("/{pago_id}", response_model=PagoRead)
-async def obtener_pago(pago_id: UUID, db: Session = Depends(get_db)):
+async def obtener_pago(pago_id: UUID, db: Session = Depends(get_db), usuario_actual: Usuario = Depends(
+        requerir_roles("gerencia", "administrador", "vendedor")
+    )):
     pago = (
         db.query(Pago)
         .filter(Pago.id == pago_id)
@@ -138,7 +147,9 @@ async def obtener_pago(pago_id: UUID, db: Session = Depends(get_db)):
 
 
 @router.patch("/{pago_id}", response_model=PagoRead)
-async def actualizar_pago(pago_id: UUID, datos: PagoUpdate, db: Session = Depends(get_db)):
+async def actualizar_pago(pago_id: UUID, datos: PagoUpdate, db: Session = Depends(get_db),usuario_actual: Usuario = Depends(
+        requerir_roles("gerencia", "administrador")
+    )):
     pago = (
         db.query(Pago)
         .filter(Pago.id == pago_id)

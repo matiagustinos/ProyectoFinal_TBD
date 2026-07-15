@@ -64,7 +64,7 @@ async function marcarComoEntregado(){
     await apiFetch(
       `/encargos/${encargo.value.id}/estado`,
       {
-        method 'PATCH',
+        method: 'PATCH',
         body: JSON.stringify({
           estado: 'entregado',
         }),

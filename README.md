@@ -31,10 +31,10 @@ pg_restore -U usuario_db -h localhost -d db_encargos database/db_encargos.dump
 El respaldo incluye datos de prueba para revisar las principales funciones del sistema:
 
 Usuarios:
-- admin@example.cl / 1234
-- gerencia@example.cl / 1234
-- vendedor@example.cl / 1234
-- produccion@example.cl / 1234
+- admin@example.com / 1234
+- gerente@example.com / 1234
+- vendedor@example.com / 1234
+- produccion@example.com / 1234
 
 Objetos cargados:
 - 4 roles

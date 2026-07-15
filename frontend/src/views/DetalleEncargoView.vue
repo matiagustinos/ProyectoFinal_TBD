@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { apiFetch } from '../services/api'
+import { makeVDataTableGroupHeaderRowProps } from 'vuetify/lib/components/VDataTable/VDataTableGroupHeaderRow.mjs'
 
 const route = useRoute()
 
@@ -12,6 +13,7 @@ const guardandoPago = ref(false)
 const error = ref('')
 const dialogoPago = ref(false)
 const formularioPagoValido = ref(false)
+const actualizandoEstado = ref(false)
 
 const pago = ref({
   monto: null,
@@ -51,6 +53,29 @@ async function cargarEncargo() {
     error.value = excepcion.message
   } finally {
     cargando.value = false
+  }
+}
+
+async function marcarComoEntregado(){
+  actualizandoEstado.value = true
+  error.value = ''
+
+  try {
+    await apiFetch(
+      `/encargos/${encargo.value.id}/estado`,
+      {
+        method 'PATCH',
+        body: JSON.stringify({
+          estado: 'entregado',
+        }),
+      },
+    )
+
+    await cargarEncargo()
+  } catch (excepcion){
+    error.value = excepcion.message
+  } finally {
+    actualizandoEstado.value = false
   }
 }
 
@@ -159,6 +184,29 @@ onMounted(cargarEncargo)
         >
           Registrar pago
         </v-btn>
+
+        <v-btn
+          v-if = "encargo.estado_encargo !== 'entregado'"
+          color = "success"
+          prepend-icon="mdi-check-circle-outline"
+          :loading="actualizandoEstado"
+          :disabled="encargo.estado_pago !== 'pagado'"
+          @click = "marcarComoEntregado"
+        >
+          Marcar como entregado
+        </v-btn>
+
+        <v-alert
+          v-if="
+            encargo.estado_encargo !== 'entregado' &&
+            encargo.estado_pago !== 'pagado'
+            "
+          type="warning"
+          variant="tonal"
+          class="mb-5"
+        >
+          El encargo debe estar completamente pagado antes de marcarlo como entregado.
+        </v-alert>
       </div>
 
       <v-row>

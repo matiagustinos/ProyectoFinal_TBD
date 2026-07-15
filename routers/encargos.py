@@ -447,6 +447,13 @@ async def actualizar_estado_encargo(encargo_id: UUID, datos: EstadoEncargoUpdate
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Encargo no encontrado",
         )
+    
+    if (estado_normalizado == "entregado" and encargo.estado_pago != "pagado"):
+        raise HTTPException(
+            status_code = status.HTTP_409_CONFLICT,
+            detail=("El encargo no puede marcarse como entregado " \
+            "hasta que el pago esté completo.")
+        )
 
     encargo.estado_encargo = estado_normalizado
 
